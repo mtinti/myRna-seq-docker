@@ -8,17 +8,28 @@ The `mtinti/rna_seq` container bundles essential tools for RNA-seq analysis into
 
 ## Included Tools
 
-The container includes the following bioinformatics utilities:
+The versions are fixed in the `Dockerfile`. `versions.txt` lists every package of the image with its version, for both platforms.
 
+Tools that the pipeline uses:
+
+- **Snakemake**: Runs the pipeline
 - **fastp**: Fast all-in-one preprocessing for FASTQ files
 - **bowtie2**: Fast and sensitive read alignment
-- **samtools**: Utilities for manipulating alignments in SAM/BAM format
+- **minimap2**: Alignment of nanopore reads
+- **samtools**: Utilities for manipulating alignments in SAM/BAM/CRAM format
 - **Picard**: Tools for manipulating high-throughput sequencing data
+- **deepTools**: Coverage tracks
+- **featureCounts** (package `subread`): Read count quantification for RNA-seq
 - **Qualimap**: Quality control of alignment sequencing data
-- **featureCounts**: Read count quantification for RNA-seq
 - **MultiQC**: Aggregate analysis reports across many samples
-- **pysam**: Python interface for reading, manipulating, and writing SAM/BAM/CRAM files
-- **Biopython**: Python toolkit for computational molecular biology and bioinformatics
+- **gffread**: Converts GFF annotations to GTF
+- **SRA Toolkit**: Downloads reads from the Sequence Read Archive
+- **wget**: Downloads files
+- **pandas** and **NumPy**: Tables and numbers in Python
+
+Further tools in the image: FastQC, RSeQC, BCFtools, BEDTools, bwa-mem2, FastQ Screen, Kraken, pysam (reads and writes SAM/BAM/CRAM files in Python) and Biopython.
+
+samtools has its own environment in `/opt/samtools`. All other tools are in `/opt/conda`. The programs of both are linked into `/usr/local/bin`, so you call them by name. The image needs samtools 1.25 or newer, because `samtools checksum` gave wrong sums for the mate fields before version 1.24, and version 1.24 labels its sums with the wrong version number.
 
 ## Usage
 
@@ -28,6 +39,20 @@ The container includes the following bioinformatics utilities:
 docker pull mtinti/rna_seq:latest
 ```
 
+Each image also has a tag with its date. Use a dated tag when a project must keep the same tools:
+
+```bash
+docker pull mtinti/rna_seq:2026-12-27
+```
+
+| Tag | Image |
+|-----|-------|
+| `2026-12-27` | samtools 1.25, Snakemake 9.27.2 |
+| `2026-02-06` | samtools 1.23, Snakemake 9.16.3 |
+| `latest` | The image of 2026-12-27 |
+
+Both images run on `linux/amd64` and `linux/arm64`.
+
 ### Create a Singularity/Apptainer Image
 
 For HPC environments using Singularity/Apptainer:
@@ -35,6 +60,8 @@ For HPC environments using Singularity/Apptainer:
 ```bash
 singularity pull rna_seq.sif docker://mtinti/rna_seq:latest
 ```
+
+To get a dated image, put its tag in the place of `latest`.
 
 ### Use with myRNA-seq Pipeline
 
@@ -53,37 +80,39 @@ snakemake --use-singularity \
 
 ## Building the Container
 
-To build the container from this repository:
+To build the container from this repository for your own computer:
 
 ```bash
-git clone https://github.com/mtinti/rnaseq_docker.git
-cd rnaseq_docker
-docker build -t mtinti/rna_seq:latest .
+git clone https://github.com/mtinti/myRna-seq-docker.git
+cd myRna-seq-docker
+docker build -t rna_seq:local .
 ```
 
-## Maintainer workflow: build and push a new Docker Hub version
+## Maintainer workflow: publish a new image
 
-Use these steps when publishing a new image version.
+1. Change the versions in the `Dockerfile`.
+2. Build the image and run the tests of the pipeline with it.
+3. Write the versions of the new image to `versions.txt` and compare them with the last commit. These commands print them:
 
-```bash
-# 1) Choose a version tag
-export VERSION=v1.0.0
+   ```bash
+   docker run --rm rna_seq:local micromamba list -p /opt/conda
+   docker run --rm rna_seq:local micromamba list -p /opt/samtools
+   ```
 
-# 2) Build the image with a version tag and latest
-docker build -t mtinti/rna_seq:${VERSION} -t mtinti/rna_seq:latest .
+4. Push the image for both platforms with a tag that holds the date:
 
-# 3) Log in to Docker Hub
-docker login
+   ```bash
+   docker login
+   docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
+     -t mtinti/rna_seq:2026-12-27 --push .
+   ```
 
-# 4) Push both tags
-docker push mtinti/rna_seq:${VERSION}
-docker push mtinti/rna_seq:latest
+5. After the review, move `latest` to the dated image. This command changes only the tag and builds nothing:
 
-# 5) (Optional) Verify tags locally
-docker images | grep mtinti/rna_seq
-```
+   ```bash
+   docker buildx imagetools create -t mtinti/rna_seq:latest mtinti/rna_seq:2026-12-27
+   ```
 
-Suggested release practice:
-- Use semantic version tags (`vMAJOR.MINOR.PATCH`) for traceability.
-- Push `latest` only after validating the tagged image.
-- Keep this README and Docker Hub description aligned.
+6. Update the table of tags in this README.
+
+Step 5 was done for the image of 2026-12-27 on 2026-12-29. The same command with `2026-02-06` as the last tag brings the older image back.
