@@ -49,7 +49,7 @@ docker pull mtinti/rna_seq:2026-12-27
 |-----|-------|
 | `2026-12-27` | samtools 1.25, Snakemake 9.27.2 |
 | `2026-02-06` | samtools 1.23, Snakemake 9.16.3 |
-| `latest` | The image of 2026-02-06, until a maintainer moves the tag (see below) |
+| `latest` | The image of 2026-12-27 |
 
 Both images run on `linux/amd64` and `linux/arm64`.
 
@@ -115,4 +115,4 @@ docker build -t rna_seq:local .
 
 6. Update the table of tags in this README.
 
-Until step 5 is done for the image of 2026-12-27, `latest` still names the image of 2026-02-06. The same command with `2026-02-06` as the last tag brings the older image back.
+Step 5 was done for the image of 2026-12-27 on 2026-12-29. The same command with `2026-02-06` as the last tag brings the older image back.
